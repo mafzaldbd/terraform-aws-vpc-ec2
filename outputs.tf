@@ -17,3 +17,7 @@ output "db_endpoint" {
 output "api_key_secret_arn" {
   value = module.web.api_key_secret_arn
 }
+
+output "alb_url" {
+  value = "http://${module.alb_asg.alb_dns_name}"
+}
