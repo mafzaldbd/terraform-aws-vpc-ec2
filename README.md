@@ -42,7 +42,7 @@ No NAT gateway is included, to avoid hourly cost.
 
 ```
 .
-├── main.tf              # Calls the vpc, ecr, ec2, and rds modules
+├── main.tf              # Calls the vpc, ecr, ec2, alb_asg, and rds modules
 ├── variables.tf
 ├── outputs.tf
 ├── versions.tf          # Provider and S3 backend (native state locking)
@@ -50,6 +50,7 @@ No NAT gateway is included, to avoid hourly cost.
 │   ├── vpc/             # VPC, subnets, internet gateway, route tables
 │   ├── ecr/             # Container registry with scan on push
 │   ├── ec2/             # IAM role, secrets, security group, web server
+│   ├── alb_asg/         # Application Load Balancer, target group, and Auto Scaling group
 │   └── rds/             # PostgreSQL in the private subnets
 ├── envs/
 │   ├── dev.tfvars
