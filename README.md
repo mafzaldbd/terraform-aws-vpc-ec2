@@ -54,6 +54,8 @@ No NAT gateway is included, to avoid hourly cost.
 ├── envs/
 │   ├── dev.tfvars
 │   └── prod.tfvars
+├── cloudformation/
+│   └── bucket-and-sg.yaml   # CloudFormation practice template
 ├── docs/                # Screenshots
 └── .github/workflows/terraform.yml
 ```
@@ -172,6 +174,20 @@ The EC2 instance runs the [Incident Tracker](https://github.com/mafzaldbd/incide
 | Subnets | Terraform plan (no changes) |
 |---|---|
 | ![Subnets](docs/subnets-console.PNG) | ![Plan](docs/terraform-plan.PNG) |
+
+## CloudFormation practice
+
+`cloudformation/bucket-and-sg.yaml` creates a secure S3 bucket (versioning, default encryption, Block Public Access) and a web security group in a VPC passed as a parameter. I deployed it with `aws cloudformation deploy`, checked the stack reached `CREATE_COMPLETE`, then deleted it.
+
+```bash
+aws cloudformation deploy --stack-name cfn-practice \
+  --template-file cloudformation/bucket-and-sg.yaml --parameter-overrides VpcId=<vpc-id>
+aws cloudformation delete-stack --stack-name cfn-practice
+```
+
+![CloudFormation stack](docs/cloudformation-console.png)
+
+How it differs from Terraform: CloudFormation is AWS-only and keeps its state inside AWS, so there's no state file to manage. Terraform works across clouds, keeps state in a backend (S3 here), and shows a plan before changing anything.
 
 ## Cost
 
