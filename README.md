@@ -109,6 +109,7 @@ A GitHub Actions workflow runs on every pull request to `main`:
 1. `terraform fmt -check` and `terraform validate`
 2. TFLint and a Trivy configuration scan (report-only)
 3. `terraform plan` against the dev environment
+4. The plan role uses a custom read-only policy limited to the services Terraform reads and the dev state path, plus read access to one secret value (the API key), because Terraform manages that secret version. A production setup would keep that value out of Terraform.
 
 AWS access uses GitHub OIDC with a short-lived, read-only IAM role, so no AWS keys are stored in GitHub.
 
