@@ -26,3 +26,9 @@ variable "private_subnet_cidrs" {
 variable "instance_type" {
   type = string
 }
+
+variable "image_tag" {
+  type        = string
+  default     = "latest"
+  description = "Image tag to run. Pass a commit SHA when applying."
+}

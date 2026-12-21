@@ -121,7 +121,7 @@ Every pull request runs TFLint (provider and version rules) and a Trivy configur
 | Finding | Why it is accepted here | Production fix |
 |---|---|---|
 | AWS-0104: web security group allows all outbound traffic | The instance needs HTTPS access to install Docker and reach ECR and Secrets Manager. VPC endpoints would add hourly cost. | VPC endpoints for ECR, S3, and Secrets Manager, plus restricted egress rules |
-| AWS-0031: ECR image tags are mutable | The pipeline currently pushes the moving `latest` tag. | Deploy by commit-SHA tag only, then set `image_tag_mutability = "IMMUTABLE"` |
+| AWS-0031: ECR tags are immutable and deployments use commit-SHA tags. |
 | AWS-0164: public subnet assigns public IPs | The ALB/instances sit in this demo setup without a custom domain or TLS certificate to avoid certificate/DNS overhead. | Use HTTPS (TLS) with an ACM certificate and restrict instance access as needed |
 | Public ALB / plain HTTP (port 80) listener | Deliberate trade-off since there is no custom domain or TLS certificate configured in this demo environment. | Add an ACM certificate, terminate HTTPS on the ALB listener, and redirect HTTP to HTTPS |
 

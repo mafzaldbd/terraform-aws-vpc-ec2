@@ -95,7 +95,7 @@ resource "aws_launch_template" "web" {
     systemctl enable --now docker
 
     REGION=ap-south-1
-    IMAGE=${var.ecr_repository_url}:latest
+    IMAGE=${var.ecr_repository_url}:${var.image_tag}
     REGISTRY=$(echo "$IMAGE" | cut -d/ -f1)
     aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin $REGISTRY
 
