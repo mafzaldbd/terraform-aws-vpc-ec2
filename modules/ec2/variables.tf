@@ -29,3 +29,9 @@ variable "db_name" {
 variable "db_secret_arn" {
   type = string
 }
+
+variable "image_tag" {
+  type        = string
+  default     = "latest"
+  description = "Image tag to run. Pass a commit SHA when applying."
+}

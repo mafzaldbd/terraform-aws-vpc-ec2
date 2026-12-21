@@ -21,6 +21,7 @@ module "web" {
   db_endpoint        = module.db.endpoint
   db_name            = module.db.db_name
   db_secret_arn      = module.db.master_secret_arn
+  image_tag          = var.image_tag
 }
 
 module "db" {
@@ -44,4 +45,5 @@ module "alb_asg" {
   db_name               = module.db.db_name
   db_secret_arn         = module.db.master_secret_arn
   api_key_secret_arn    = module.web.api_key_secret_arn
+  image_tag             = var.image_tag
 }

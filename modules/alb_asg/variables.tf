@@ -56,3 +56,9 @@ variable "desired_capacity" {
   type    = number
   default = 2
 }
+
+variable "image_tag" {
+  type        = string
+  default     = "latest"
+  description = "Image tag to run. Pass a commit SHA when applying."
+}
