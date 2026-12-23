@@ -2,8 +2,8 @@ resource "aws_ecr_repository" "this" {
   name                 = "${var.project}-app"
   image_tag_mutability = "IMMUTABLE"
   force_delete         = true
-  tags = { Purpose = "approval-demo" }
-  
+  tags                 = { Purpose = "approval-demo" }
+
   image_scanning_configuration {
     scan_on_push = true
   }
