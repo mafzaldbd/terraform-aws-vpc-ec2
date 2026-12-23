@@ -29,6 +29,7 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::034866041867:role/github-actions-terraform-apply
+          aws-region: ap-south-1
 
       - name: Init
         run: terraform init -backend-config="key=vpc-ec2/dev/terraform.tfstate"
