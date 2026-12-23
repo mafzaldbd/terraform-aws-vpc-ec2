@@ -1,0 +1,46 @@
+name: Terraform Apply (manual, needs approval)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "ECR image tag to deploy (a commit SHA)"
+        required: true
+      target:
+        description: "Optional target, for example module.ecr (empty means everything)"
+        required: false
+        default: ""
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::034866041867:role/github-actions-terraform-apply
+
+      - name: Init
+        run: terraform init -backend-config="key=vpc-ec2/dev/terraform.tfstate"
+
+      - name: Plan
+        env:
+          IMAGE_TAG: ${{ github.event.inputs.image_tag }}
+          TARGET: ${{ github.event.inputs.target }}
+        run: |
+          ARGS=""
+          if [ -n "$TARGET" ]; then ARGS="-target=$TARGET"; fi
+          terraform plan -var-file=envs/dev.tfvars -var "image_tag=$IMAGE_TAG" $ARGS -out=tfplan
+
+      - name: Apply
+        run: terraform apply -auto-approve tfplan
