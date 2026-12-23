@@ -59,8 +59,10 @@ No NAT gateway is included, to avoid hourly cost.
 ├── cloudformation/
 │   └── bucket-and-sg.yaml   # CloudFormation practice template
 ├── docs/                # Screenshots
-└── .github/workflows/terraform.yml
-```
+└── .github/workflows/
+    ├── terraform.yml    # Pull request checks: fmt, validate, TFLint, Trivy, plan
+    └── apply.yml        # Manual apply behind an approval gate
+    ```
 
 ## Prerequisites
 
@@ -104,14 +106,19 @@ Run `terraform init -reconfigure` again whenever you switch environments.
 
 ## CI/CD
 
-A GitHub Actions workflow runs on every pull request to `main`:
+Two workflows, with different roles and different levels of access.
+
+**On every pull request (`terraform.yml`)**
 
 1. `terraform fmt -check` and `terraform validate`
-2. TFLint and a Trivy configuration scan (report-only)
+2. TFLint and a Trivy configuration scan (report only)
 3. `terraform plan` against the dev environment
-4. The plan role uses a custom read-only policy limited to the services Terraform reads and the dev state path, plus read access to one secret value (the API key), because Terraform manages that secret version. A production setup would keep that value out of Terraform.
 
-AWS access uses GitHub OIDC with a short-lived, read-only IAM role, so no AWS keys are stored in GitHub.
+The plan job signs in to AWS through GitHub OIDC with a short-lived role. That role uses a custom read-only policy limited to the services Terraform reads and the dev state path, plus read access to one secret value (the API key), because Terraform manages that secret version. No AWS keys are stored in GitHub.
+
+**Manual, with approval (`apply.yml`)**
+
+Applying is a separate workflow that starts only when I run it by hand and gives it an image tag. It uses a GitHub Environment (`dev`) with a required reviewer, so the job pauses until I approve it. It then assumes a different IAM role that only that environment can use.
 
 ![CI checks](docs/ci-checks.png)
 
@@ -121,12 +128,20 @@ Every pull request runs TFLint (provider and version rules) and a Trivy configur
 
 | Finding | Why it is accepted here | Production fix |
 |---|---|---|
-| AWS-0104: web security group allows all outbound traffic | The instance needs HTTPS access to install Docker and reach ECR and Secrets Manager. VPC endpoints would add hourly cost. | VPC endpoints for ECR, S3, and Secrets Manager, plus restricted egress rules |
-| AWS-0031: ECR tags are immutable and deployments use commit-SHA tags. |
-| AWS-0164: public subnet assigns public IPs | The ALB/instances sit in this demo setup without a custom domain or TLS certificate to avoid certificate/DNS overhead. | Use HTTPS (TLS) with an ACM certificate and restrict instance access as needed |
-| Public ALB / plain HTTP (port 80) listener | Deliberate trade-off since there is no custom domain or TLS certificate configured in this demo environment. | Add an ACM certificate, terminate HTTPS on the ALB listener, and redirect HTTP to HTTPS |
+| AWS-0104: web security group allows all outbound traffic | The instances need HTTPS access to install Docker and reach ECR and Secrets Manager. VPC endpoints would add hourly cost. | VPC endpoints for ECR, S3, and Secrets Manager, plus restricted egress rules |
+| AWS-0164: public subnets assign public IP addresses | The web servers are reachable without a NAT gateway, to keep cost low. | Servers in private subnets behind the load balancer, with NAT or VPC endpoints |
+| Load balancer listener uses plain HTTP on port 80 | There is no custom domain or TLS certificate in this demo environment. | Add an ACM certificate, terminate HTTPS on the load balancer, and redirect HTTP to HTTPS |
+| Load balancer is internet-facing | It is the public entry point for the application. | Keep it public, with HTTPS only and a web application firewall |
+| RDS is single-AZ, with backups disabled and no deletion protection | Keeps cost low for a short-lived lab database. | Multi-AZ, automated backups, deletion protection, and a final snapshot |
+| The API key exists in Terraform state | Terraform generates and manages the secret version. The state bucket is encrypted, versioned, and private. | Create the secret without its value and set the value outside Terraform |
+| Plan role can read one secret value (the API key) | Terraform reads the managed secret version on every refresh. The permission is limited to that one secret. | Same as above, so the pipeline never needs to read a secret value |
+| Apply role uses PowerUserAccess plus a scoped IAM policy | A lab needs broad create permissions across many services. | Scope the role to the exact resources, and use a separate role and approval for prod |
 
-Issues found by earlier runs were fixed: IMDSv2 is required on the instance, and its root volume is encrypted.
+Issues found by the scans and fixed:
+
+- IMDSv2 is required on the instances, and the root volumes are encrypted.
+- AWS-0031: ECR image tags are immutable, and deployments use commit-SHA tags.
+- Every module declares its Terraform and provider versions (flagged by TFLint).
 
 ## Stage 1: ECR and RDS
 
@@ -166,6 +181,21 @@ Added the `modules/alb_asg` module to place an Application Load Balancer and Aut
 | Auto Scaling instances | Auto Scaling failover |
 |---|---|
 | ![ASG instances](docs/asg-instances.png) | ![ASG failover](docs/asg-failover.png) |
+
+## Approval-gated apply
+
+`.github/workflows/apply.yml` is a manual workflow (`workflow_dispatch`) with two inputs: the ECR image tag to deploy, and an optional Terraform target.
+
+- **Approval gate:** the job runs in the `dev` environment, which requires a reviewer. The run stops at "Waiting for review" until the deployment is approved.
+- **Separate role:** the job assumes `github-actions-terraform-apply` through OIDC. Its trust policy only accepts tokens from this repository's `dev` environment. The role has `PowerUserAccess` plus a scoped IAM policy that covers only roles and instance profiles named `vpc-ec2-*`.
+- **Safe inputs:** workflow inputs are passed to the shell as environment variables, never pasted into the script, so an input value cannot run as a command.
+- **Plan then apply:** the job saves a plan file and applies exactly that plan.
+
+For the demonstration I applied only `module.ecr`, so no billable resources were created.
+
+| Waiting for approval | Approved and applied |
+|---|---|
+| ![Waiting for review](docs/apply-waiting-approval.png) | ![Apply complete](docs/apply-complete.png) |
 
 ## Earlier screenshots
 
@@ -211,6 +241,8 @@ The EC2 t3.micro instance and the RDS db.t3.micro instance are the billable reso
 
 ## Next steps
 
-- Add Prometheus and Grafana monitoring
-- Add an approval-gated `terraform apply` job
-- Add HTTPS with a load balancer, and multi-AZ RDS with backups for a production setup
+- Add HTTPS: an ACM certificate and an HTTPS listener with a redirect from port 80
+- Move the web servers to private subnets behind the load balancer, with NAT or VPC endpoints
+- Keep the API key value out of Terraform, so the plan role never needs to read a secret value
+- Multi-AZ RDS with backups for a production setup
+- A separate prod apply role and approval
