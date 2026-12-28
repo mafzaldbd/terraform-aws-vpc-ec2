@@ -58,6 +58,10 @@ No NAT gateway is included, to avoid hourly cost.
 │   └── prod.tfvars
 ├── cloudformation/
 │   └── bucket-and-sg.yaml   # CloudFormation practice template
+├── ansible/
+│   ├── inventory.ini
+│   ├── site.yml
+│   └── index.html.j2
 ├── docs/                # Screenshots
 └── .github/workflows/
     ├── terraform.yml    # Pull request checks: fmt, validate, TFLint, Trivy, plan
@@ -181,6 +185,21 @@ Added the `modules/alb_asg` module to place an Application Load Balancer and Aut
 | Auto Scaling instances | Auto Scaling failover |
 |---|---|
 | ![ASG instances](docs/asg-instances.png) | ![ASG failover](docs/asg-failover.png) |
+
+## Ansible practice
+
+`ansible/` holds a small playbook that configures a throwaway Ubuntu container: it installs nginx, deploys a home page from a template, and checks that the nginx configuration is valid. Terraform creates the infrastructure, and Ansible configures what runs on it.
+
+```bash
+cd ansible
+ansible-playbook -i inventory.ini site.yml
+```
+
+I ran the playbook twice. The first run changed two things (the package install and the page). The second run changed nothing, which shows the playbook is idempotent: running it again leaves a configured server as it is.
+
+| First run | Second run |
+|---|---|
+| ![First run, changed=2](docs/ansible-first-run.png) | ![Second run, changed=0](docs/ansible-second-run.png) |
 
 ## Approval-gated apply
 
